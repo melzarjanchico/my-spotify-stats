@@ -1,19 +1,16 @@
 import { MouseEvent, useEffect, useRef, useState } from "react";
-import { StoredAccessToken } from "../model/token";
-import { activateTextTruncateScroll } from '../modified-packages/text-truncate-scroll/text-truncate-scroll'
-import { SpotifyMainService } from "../../api/spotify-main";
-import { CurrentTrackSuccessResponse, TopTracksSuccessResponse } from "../../api/models/response-models";
+import { activateTextTruncateScroll } from '../../modified-packages/text-truncate-scroll/text-truncate-scroll'
+import { CurrentTrackSuccessResponse, SpotityMainPublicServiceResponse, TopTracksSuccessResponse } from "../../../api/models/response-models";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCompactDisc, faHeadphones, faPlay, faPause, faRecordVinyl } from "@fortawesome/free-solid-svg-icons";
 import { PuffLoader } from "react-spinners";
-import { getTooltipTheme, nowPlayingIcon, nowPlayingTooltipContent } from "./utils";
+import { getTooltipTheme, nowPlayingIcon, nowPlayingTooltipContent } from "../utils";
 import { Tooltip } from "flowbite-react";
-import { hasArtistCheck } from "./utils";
+import { hasArtistCheck } from "../utils";
+import { SpotifyMainPublicService } from "../../../api/spotify-main-public";
 
 export interface ContentProps {
-    accessToken: StoredAccessToken | null;
     currentTrack: CurrentTrackSuccessResponse | null;
-    tokenRefresher: () => Promise<void>;
 }
 
 const timerangeSelections = [
@@ -22,8 +19,8 @@ const timerangeSelections = [
     {name: "Timeless", id: "long_term"},
 ];
 
-const Content = (props: ContentProps) => {
-    const {accessToken, currentTrack, tokenRefresher} = props;
+const ContentPublic = (props: ContentProps) => {
+    const {currentTrack} = props;
 
     const [topTracks, setTopTracks] = useState<TopTracksSuccessResponse | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -37,17 +34,16 @@ const Content = (props: ContentProps) => {
 
             setIsLoading(true);
             
-            if (accessToken) {
-                const topTracksResponse = await SpotifyMainService.getUserTopList(accessToken.data.token_type, accessToken.data.access_token, "tracks", term, limit);
-    
-                if (topTracksResponse.status === "success") {
-                    // If success, set current track
-                    setTopTracks(topTracksResponse.data as TopTracksSuccessResponse);
-                    setTrackSelected((topTracksResponse.data as TopTracksSuccessResponse).items[0].id)
-                } else {
-                    // Else, something must've went wrong
-                    throw new Error(topTracksResponse.message)
-                }
+            const topTracksResponse = await SpotifyMainPublicService.getUserTopTracks(term, limit);
+            const topTracksData = (topTracksResponse as SpotityMainPublicServiceResponse<TopTracksSuccessResponse>).data;
+
+            if (topTracksResponse.status === 200) {
+                // If success, set current track
+                setTopTracks(topTracksData);
+                setTrackSelected((topTracksData).items[0].id)
+            } else {
+                // Else, something must've went wrong
+                throw new Error(topTracksResponse.message)
             }
 
             setIsLoading(false);
@@ -58,7 +54,7 @@ const Content = (props: ContentProps) => {
             void getTopTracks();
         }
 
-    }, [accessToken, topTracks, term])
+    }, [topTracks, term])
 
 
     const addNewItemList = async (retryCount = 0) => {
@@ -67,27 +63,21 @@ const Content = (props: ContentProps) => {
             throw new Error("Failed refetching token in fetching more top songs.");
         }
 
-        if (accessToken && topTracks) {
-            const newTracksResponse = await SpotifyMainService.getUserTopList(accessToken.data.token_type, accessToken.data.access_token, "tracks", term, limit, topTracks.offset+limit);
+        if (topTracks) {
+            const newTracksResponse = await SpotifyMainPublicService.getUserTopTracks(term, limit, topTracks.offset+limit);
+            const newTracksData = (newTracksResponse as SpotityMainPublicServiceResponse<TopTracksSuccessResponse>).data;
             
-            if (newTracksResponse.status === "success") {
+            if (newTracksResponse.status === 200) {
                 setOffset(topTracks.offset+limit);
                 // If success, set current track
                 setTopTracks({
-                        ...(newTracksResponse.data as TopTracksSuccessResponse),
-                        items: [...topTracks.items, ...(newTracksResponse.data as TopTracksSuccessResponse).items]
+                        ...newTracksData,
+                        items: [...topTracks.items, ...newTracksData.items]
                     }
                 );
 
             } else {
                 // Else, something must've went wrong
-
-                // Expected Error: Expired token
-                if (newTracksResponse.status === "error" && newTracksResponse.type === "expired-access-token") {
-                    await tokenRefresher();
-                    await addNewItemList(retryCount + 1);
-                }
-
                 throw new Error(newTracksResponse.message)
             }
         }
@@ -101,25 +91,19 @@ const Content = (props: ContentProps) => {
             throw new Error("Failed refetching token in fetching top list by time range.");
         }
 
-        if (accessToken && topTracks && timerange !== term) {
-            const newTracksResponse = await SpotifyMainService.getUserTopList(accessToken.data.token_type, accessToken.data.access_token, "tracks", timerange, limit);
+        if (topTracks && timerange !== term) {
+            const newTracksResponse = await SpotifyMainPublicService.getUserTopTracks(timerange, limit);
+            const newTracksData = (newTracksResponse as SpotityMainPublicServiceResponse<TopTracksSuccessResponse>).data;
 
-            if (newTracksResponse.status === "success") {
+            if (newTracksResponse.status === 200) {
                 setTerm(timerange);
                 // If success, set current track
-                setTopTracks(newTracksResponse.data as TopTracksSuccessResponse);
-                setTrackSelected((newTracksResponse.data as TopTracksSuccessResponse).items[0].id)
-                setOffset((newTracksResponse.data as TopTracksSuccessResponse).offset);
+                setTopTracks(newTracksData);
+                setTrackSelected(newTracksData.items[0].id)
+                setOffset(newTracksData.offset);
 
             } else {
                 // Else, something must've went wrong
-
-                // Expected Error: Expired token
-                if (newTracksResponse.status === "error" && newTracksResponse.type === "expired-access-token") {
-                    await tokenRefresher();
-                    await setTrackTimeRange(timerange, retryCount+1);
-                }
-
                 throw new Error(newTracksResponse.message)
             }
         }
@@ -334,4 +318,4 @@ const Content = (props: ContentProps) => {
 
 }
 
-export default Content;
+export default ContentPublic;

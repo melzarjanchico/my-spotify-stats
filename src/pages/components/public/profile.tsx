@@ -4,23 +4,19 @@ import { getName } from 'country-list';
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUserAlt } from "@fortawesome/free-solid-svg-icons";
 import { faSpotify } from "@fortawesome/free-brands-svg-icons"
-import CurrentTrackPlayer from "./current-track";
-import { User } from "../model/objects";
-import { StoredAccessToken } from "../model/token";
+// import CurrentTrackPlayer from "./current-track";
+import { User } from "../../model/objects";
 import { PuffLoader } from "react-spinners";
-import { CurrentTrackSuccessResponse } from "../../api/models/response-models";
+import { CurrentTrackSuccessResponse } from "../../../api/models/response-models";
+import CurrentTrackPublic from "./current-track";
 
 export interface ProfileProps {
-    accessToken: StoredAccessToken | null;
     profile: User | undefined;
     setCurrentSong: (currentSong: CurrentTrackSuccessResponse | null) => void;
 }
 
-const Profile = (props: ProfileProps) => {
-    const {profile, accessToken, setCurrentSong} = props;
-
-    const isLoading = !profile || !accessToken;
-    const isSuccess = profile && accessToken;
+const ProfilePublic = (props: ProfileProps) => {
+    const {profile, setCurrentSong} = props;
 
     // Find the image with the largest dimensions (assuming width and height are equal).
     const largestImage = profile?.images.reduce((max, image) => (image.width > max.width ? image : max));
@@ -28,16 +24,16 @@ const Profile = (props: ProfileProps) => {
     return (
         <>
             <div className="flex flex-col py-4 gap-2 items-center border rounded-md shadow md:flex-row md:p-0 md:gap-6 border-zinc-700 bg-zinc-800 overflow-hidden">
-                {isLoading &&
+                {!profile &&
                     <div className="flex grow justify-center py-12">
                         <PuffLoader
                             color="#ffffff"
-                            loading={isLoading}
+                            loading={!profile}
                             size={50}
                         />
                     </div>
                 }
-                {isSuccess && !isLoading && profile &&
+                {profile &&
                     <>
                         {/* Profile Picture */}
                         <img 
@@ -74,7 +70,7 @@ const Profile = (props: ProfileProps) => {
                             </div>
 
                             {/* Currently Playing Track */}
-                            <CurrentTrackPlayer accessToken={accessToken} setCurrentSong={setCurrentSong}/>
+                            <CurrentTrackPublic setCurrentSong={setCurrentSong}/>
                         </div>
                     </>
                 }
@@ -83,4 +79,4 @@ const Profile = (props: ProfileProps) => {
     )
 }
 
-export default Profile;
+export default ProfilePublic;
