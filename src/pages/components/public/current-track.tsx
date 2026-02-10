@@ -1,20 +1,18 @@
 import { useEffect, useState } from "react";
-import { CurrentTrackSuccessResponse } from "../../api/models/response-models";
-import { SpotifyMainService } from "../../api/spotify-main";
-import { StoredAccessToken } from "../model/token";
+import { CurrentTrackSuccessResponse, SpotityMainPublicServiceResponse } from "../../../api/models/response-models";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark, faHeadphones, faCompactDisc, faExclamation } from "@fortawesome/free-solid-svg-icons";
-import { activateTextTruncateScroll } from '../modified-packages/text-truncate-scroll/text-truncate-scroll'
+import { activateTextTruncateScroll } from '../../modified-packages/text-truncate-scroll/text-truncate-scroll'
 import { Tooltip } from "flowbite-react";
-import { getTooltipTheme, hasArtistCheck, nowPlayingIcon, nowPlayingTooltipContent } from "./utils";
+import { getTooltipTheme, hasArtistCheck, nowPlayingIcon, nowPlayingTooltipContent } from "../utils";
+import { SpotifyMainPublicService } from "../../../api/spotify-main-public";
 
 export interface CurrentTrackProps {
-    accessToken: StoredAccessToken | null;
     setCurrentSong: (currentSong: CurrentTrackSuccessResponse | null) => void;
 }
 
-const CurrentTrack = (props: CurrentTrackProps) => {
-    const {accessToken, setCurrentSong} = props;
+const CurrentTrackPublic = (props: CurrentTrackProps) => {
+    const {setCurrentSong} = props;
 
     const [currentTrack, setCurrentTrack] = useState<CurrentTrackSuccessResponse | null>(null);
     const [isNoContent, setIsNoContent] = useState(false);
@@ -22,32 +20,25 @@ const CurrentTrack = (props: CurrentTrackProps) => {
 
     useEffect(() => {
         const getCurrentTrack = async () => {
-            if (accessToken) {
-                const currentTrack = await SpotifyMainService.getUserCurrentTrack(accessToken.data.token_type, accessToken.data.access_token);
+                const currentTrack = await SpotifyMainPublicService.getUserCurrentTrack();
     
-                if (currentTrack.status === "success") {
+                if (currentTrack?.data) {
                     // If success, set current track
-                    setCurrentTrack(currentTrack.data as CurrentTrackSuccessResponse);
+                    setCurrentTrack((currentTrack as SpotityMainPublicServiceResponse<CurrentTrackSuccessResponse>).data);
                     setIsLoading(false);
-                    
                 } else {
-                    // Else, something must've went wrong
-    
                     // Expected Error: API did not return anything because you're already offline
-                    if (currentTrack.type && currentTrack.type === "no-current-track") {
-                        console.warn("User currently has no playing track.");
-                        setIsLoading(false);
-                        setIsNoContent(true);
-                        return;
-                    }
-                    throw new Error(currentTrack.message)
+                    console.warn("User currently has no playing track.");
+                    setIsLoading(false);
+                    setIsNoContent(true);
+                    return;
                 }
-            }
+
             activateTextTruncateScroll({ scrollSpeed: 40 });
         };
 
         void getCurrentTrack();
-    }, [accessToken])
+    }, [])
 
     useEffect(() => {
         if (currentTrack) {
@@ -141,4 +132,4 @@ const CurrentTrack = (props: CurrentTrackProps) => {
 
 }
 
-export default CurrentTrack;
+export default CurrentTrackPublic;

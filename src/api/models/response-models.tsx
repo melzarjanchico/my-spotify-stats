@@ -15,10 +15,6 @@ export interface SpotifyMainServiceErrorResponse {
     }
 }
 
-// export interface CurrentUserSuccessResponse extends User {
-    
-// }
-
 export interface CurrentTrackSuccessResponse {
     currently_playing_type: string,
     is_playing: boolean,
@@ -35,4 +31,13 @@ export interface TopTracksSuccessResponse {
     offset: number,
     previous: string | null,
     total: number
+}
+
+// Public Models
+export interface SpotityMainPublicServiceResponse<T> {
+    status: number,
+    data: T,
+    message: string,
+    type?: string,
+    date: string
 }

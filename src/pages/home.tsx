@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StoredAccessToken } from "./model/token";
-import Profile from "./components/profile";
-import Main from "./components/content";
+import Profile from "./components/private/profile";
+import Main from "./components/private/content";
 import { User } from "./model/objects";
 import { SpotifyMainService } from "../api/spotify-main";
 import { CurrentTrackSuccessResponse } from "../api/models/response-models";
